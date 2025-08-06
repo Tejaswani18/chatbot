@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "816011965843",
+    "project_id": "chatbot-2590b",
+    "storage_bucket": "chatbot-2590b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:816011965843:android:b08773931c57701cf4a466",
+        "android_client_info": {
+          "package_name": "com.example.chatbot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnX7SrJJ4ogG2otQoX3IBi-lJupsEbKp0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
