@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'firestore_service.dart';
+import 'weather_service.dart'; // Added for weather updates
+import 'soil_service.dart'; // Added for soil updates
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -19,6 +21,8 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _messageController = TextEditingController();
   final _firestoreService = FirestoreService();
+  final _weatherService = WeatherService(); // Added
+  final _soilService = SoilService(); // Added
   final _auth = FirebaseAuth.instance;
 
   Future<void> _sendMessage() async {
@@ -41,42 +45,53 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     final messageText = _messageController.text.trim();
+    // Store message in Firestore
     await _firestoreService.addMessage(user.uid, messageText);
 
-    try {
-      final response = await http.post(
-        Uri.parse(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${dotenv.env['GEMINI_API_KEY']}',
-        ),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'contents': [
-            {
-              'parts': [
-                {'text': messageText},
-              ],
-            },
-          ],
-          'generationConfig': {'maxOutputTokens': 150, 'temperature': 0.7},
-        }),
-      );
+    // Check for weather or soil queries
+    if (messageText.toLowerCase().contains('weather')) {
+      final weatherUpdate = await _weatherService.getWeatherUpdate();
+      await _firestoreService.addMessage('bot', weatherUpdate);
+    } else if (messageText.toLowerCase().contains('soil')) {
+      final soilUpdate = await _soilService.getSoilUpdate();
+      await _firestoreService.addMessage('bot', soilUpdate);
+    } else {
+      // Use Gemini API for other queries
+      try {
+        final response = await http.post(
+          Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${dotenv.env['GEMINI_API_KEY']}',
+          ),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {'text': messageText},
+                ],
+              },
+            ],
+            'generationConfig': {'maxOutputTokens': 150, 'temperature': 0.7},
+          }),
+        );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final botReply = data['candidates'][0]['content']['parts'][0]['text'];
-        await _firestoreService.addMessage('bot', botReply);
-      } else {
-        print(
-          'API Error: Status ${response.statusCode}, Body: ${response.body}',
-        );
-        await _firestoreService.addMessage(
-          'bot',
-          'Sorry, I’m having trouble connecting. Status: ${response.statusCode}',
-        );
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          final botReply = data['candidates'][0]['content']['parts'][0]['text'];
+          await _firestoreService.addMessage('bot', botReply);
+        } else {
+          print(
+            'API Error: Status ${response.statusCode}, Body: ${response.body}',
+          );
+          await _firestoreService.addMessage(
+            'bot',
+            'Sorry, I’m having trouble connecting. Status: ${response.statusCode}',
+          );
+        }
+      } catch (e) {
+        print('Exception: $e');
+        await _firestoreService.addMessage('bot', 'Error: ${e.toString()}');
       }
-    } catch (e) {
-      print('Exception: $e');
-      await _firestoreService.addMessage('bot', 'Error: ${e.toString()}');
     }
 
     if (mounted) {
@@ -227,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       controller: _messageController,
                       style: GoogleFonts.lato(color: Colors.black87),
                       decoration: InputDecoration(
-                        hintText: 'Ask about farming...',
+                        hintText: 'Ask about farming, weather, or soil...',
                         hintStyle: GoogleFonts.lato(color: Colors.grey),
                         filled: true,
                         fillColor: Colors.white,
